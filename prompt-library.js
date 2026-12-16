@@ -23,6 +23,10 @@
     const query = searchable(search.value.trim());
     const matches = entries.filter(row => [row.title, row.label, row.body]
       .some(value => searchable(value).includes(query)));
+    if (/^第\d+周$/.test(query)) {
+      const exact = row => searchable(row.label.trim()) === query;
+      matches.sort((a,b) => Number(exact(b)) - Number(exact(a)));
+    }
     results.replaceChildren(...matches.map(row => {
       const item = document.createElement('li');
       const button = document.createElement('button');
@@ -59,13 +63,14 @@
 
   function clear() {
     request++;
+    fromCloud = false;
     entries = [];
     comparison = '';
     search.value = '';
     show(null);
   }
 
-  async function compareLibrary(cloud,id) {
+  async function compareLibrary(cloud,id,epoch) {
     let message;
     try {
       const rows = await cloud.rpc('read_schedule_prompt_library');
@@ -76,7 +81,7 @@
     } catch {
       message = ' · 暂时无法核对团队云端';
     }
-    if (id !== request || !dialog.open || cloud.state.phase !== 'ready') return;
+    if (id !== request || !dialog.open || cloud.epoch !== epoch || cloud.state.phase !== 'ready') return;
     comparison = message;
     if (!current) renderList();
   }
@@ -84,7 +89,8 @@
   async function open(cloud) {
     if (dialog.open || (!isLocal && cloud?.state.phase !== 'ready')) return;
     clear();
-    const id = request;
+    const id = request, epoch = cloud?.epoch;
+    const connected = () => cloud?.state.phase === 'ready' && cloud.epoch === epoch;
     dialog.showModal();
     search.focus();
     search.disabled = false;
@@ -96,13 +102,17 @@
         if (response.ok) data = await response.json();
         else if (response.status !== 404) throw new Error('Local prompt library unavailable');
       }
-      const remote = !data && cloud?.state.phase === 'ready';
-      if (remote) data = await cloud.rpc('read_schedule_prompt_library');
       if (id !== request || !dialog.open) return;
-      fromCloud = remote;
+      // 本机没有提示词文件时也可能正在读团队库，在请求发出前就标明来源。
+      fromCloud = !data && connected();
+      if (fromCloud) {
+        data = await cloud.rpc('read_schedule_prompt_library');
+        if (id !== request || !dialog.open) return;
+        if (!connected()) return close();
+      }
       entries = Array.isArray(data) ? data : [];
       if (!current) renderList();
-      if (!remote && entries.length && cloud?.state.phase === 'ready') compareLibrary(cloud,id);
+      if (!fromCloud && entries.length && connected()) compareLibrary(cloud,id,epoch);
     } catch {
       if (id === request && dialog.open && !current) feedback.textContent = '作业批改提示词暂时无法读取，请关闭后重试。';
     }
@@ -112,6 +122,13 @@
     if (!dialog.open) return;
     dialog.close();
     clear();
+  }
+
+  function clearTeam() {
+    if (!dialog.open) return;
+    if (fromCloud || !isLocal) return close();
+    comparison = '';
+    if (!current && entries.length) renderList();
   }
 
   search.addEventListener('input', renderList);
@@ -133,5 +150,5 @@
     }
   });
 
-  window.PromptLibrary = { isLocal, open, close };
+  window.PromptLibrary = { isLocal, open, close, clearTeam };
 })();

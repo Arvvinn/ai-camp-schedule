@@ -17,7 +17,8 @@ object NativeJson {
             TaskTemplate(t.get("day").toString(), t.getString("t"), t.optString("d"), t.optString("time"), links,
                 t.optBoolean("follow"), t.optBoolean("notW1"), t.optionalString("id"),
                 t.optionalString("idDay"), t.optionalString("idWeek"), t.optLong("afterDays"), t.optLong("afterMonths"),
-                if (t.has("daysBeforeOpen")) t.getLong("daysBeforeOpen") else null, t.optBoolean("untilOpen"))
+                if (t.has("daysBeforeOpen")) t.getLong("daysBeforeOpen") else null, t.optBoolean("untilOpen"), t.optionalString("afterKey"),
+                t.optLong("graceDays"), t.optBoolean("skipExam"), t.optBoolean("skipAfterExam"))
         }
         val linkJson = json.getJSONObject("links")
         val links = linkJson.keys().asSequence().associateWith { key ->
@@ -28,7 +29,7 @@ object NativeJson {
             tasks(json.getJSONArray("prep")), tasks(json.getJSONArray("open")), tasks(json.getJSONArray("rest")),
             tasks(json.getJSONArray("regular")), taskMap(json.getJSONObject("extras")),
             tasks(json.getJSONArray("closing")), tasks(json.optJSONArray("tracking") ?: JSONArray()),
-            taskMap(json.optJSONObject("exam") ?: JSONObject()))
+            taskMap(json.optJSONObject("exam") ?: JSONObject()), tasks(json.optJSONArray("sharing") ?: JSONArray()))
     }
 
     fun snapshot(text: String, syncedAt: Long? = null): Snapshot {

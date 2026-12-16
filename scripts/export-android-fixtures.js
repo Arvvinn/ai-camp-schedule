@@ -15,7 +15,11 @@ for (const openDate of ['2026-10-25','2027-03-31','2028-03-31','2030-01-06','202
   for (const skips of [[],[1],[7,12],[1,2,3,4,5,6,7,8,9,10,11,12]]) {
     for (const examWeek of [1,2,6,7,12]) {
       const camp = {term:1,openDate,skips,examWeek};
-      fixture.push({openDate,skips,examWeek,phases:campWeeks(camp).map(w=>({key:w.key,type:w.type,start:iso(w.mon),end:iso(w.sun),courseScript:w.courseScript,keys:weekTasks(w).map(t=>taskKey(w,t))}))});
+    fixture.push({openDate,skips,examWeek,phases:campWeeks(camp).map(w=>{
+      const tasks=weekTasks(w);
+      return {key:w.key,type:w.type,start:iso(w.mon),end:iso(w.sun),courseScript:w.courseScript,
+        keys:tasks.map(t=>taskKey(w,t)),dates:tasks.map(t=>iso(taskDueDate(w,t)))};
+    })});
     }
   }
 }`, context);
