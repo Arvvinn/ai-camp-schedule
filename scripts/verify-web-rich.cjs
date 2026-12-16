@@ -37,7 +37,10 @@ async function verifyRecoveredDrafts(browser,base,request,backupText,issues){
           await page.locator('#submit-issue').click();
           if(edited||removed){
             await page.locator('#reconcile').click();
-            await page.locator('#intake-notice').filter({hasText:'已保留本稿'}).waitFor();
+            // Both submit and reconcile say “已保留本稿”. Only the latter unlocks
+            // the copy action after saving the reconciliation result to IndexedDB.
+            await page.locator('#recover-draft:enabled').waitFor();
+            assert.match(await page.locator('#intake-notice').innerText(),/已保留本稿.*另存新稿/);
             await page.reload();
             await page.waitForFunction(()=>document.documentElement.dataset.intakeReady==='true');
             await page.locator('.tiptap').filter({hasText:edited?'恢复后修改的正文':'旧稿'}).waitFor();
@@ -52,6 +55,10 @@ async function verifyRecoveredDrafts(browser,base,request,backupText,issues){
             assert.equal(await page.locator('#draft-count').innerText(),'0');
           }
           assert.deepEqual(errors,[]);
+        }catch(error){
+          console.error('Draft restore:',origin===base?'original journal':'fresh journal',scenario,errors,
+            await page.locator('#submit-hint, #intake-notice').allTextContents().catch(()=>[]));
+          throw error;
         }finally{if(removed)issues.unshift(removed);await context.close();}
       }
     }

@@ -79,11 +79,14 @@ test('local source links navigate inside the knowledge base instead of downloadi
 });
 
 test('rich text editing retains table, quote and relative image link', async () => {
-  await page.locator('#edit-doc').click(); await page.locator('.tiptap').click();
-  await page.keyboard.press('Control+End'); await page.keyboard.press('Enter'); await page.keyboard.type('新增一段执行说明。');
+  await page.locator('#edit-doc').click();
+  // The editor centre can land in a table cell. Tiptap already adds an editable paragraph after the image.
+  const paragraph = page.locator('.tiptap > img + p:last-child');
+  await paragraph.click();
+  await page.keyboard.insertText('新增一段执行说明。');
+  assert.equal(await paragraph.textContent(), '新增一段执行说明。');
   assert.equal((await save()).status(), 200); await page.locator('#edit-doc').waitFor({ state: 'visible' });
-  const text = readFileSync(join(root, '入库流程验证.md'), 'utf8');
-  assert.ok(text.includes('新增一段执行说明。')); assert.ok(text.includes('|')); assert.ok(text.includes('>')); assert.ok(text.includes('图片和附件/test.png')); assert.ok(!text.includes('/api/asset'));
+  assert.equal(readFileSync(join(root, '入库流程验证.md'), 'utf8'), original + '\n新增一段执行说明。\n');
 });
 
 test('failed save preserves editor input and recovers the local draft after reload', async () => {
