@@ -1,5 +1,24 @@
 # 营期日程 · 安卓原生版
 
+## 安装 1.12.0 公开版
+
+[下载签名 APK](releases/1.12.0/camp-schedule-1.12.0-public.apk) · [SHA-256 校验文件](releases/1.12.0/SHA256SUMS.txt)
+
+支持 Android 8.0 及以上。包名为 `cn.aurange.schedule`，版本号为 `1.12.0`，版本代码为 `25`。已安装同签名 1.11.2 的设备可直接覆盖升级，无需先卸载。打开应用后在「设置」页核对版本。
+
+**公开版不含个人批改提示词。** 它和个人版共用包名与签名，覆盖安装后使用新包内的资源。需要本机提示词库的同学请保留个人版。公开版含本期排期和话术，可通过「先看看应用」浏览示例，团队数据需登录后查看。
+
+在仓库根目录用 PowerShell 核对下载文件时，将 `$dir` 指向同时存放 APK 和校验文件的目录。
+
+```powershell
+$dir = 'android/releases/1.12.0'
+$name = 'camp-schedule-1.12.0-public.apk'
+$hash = (Get-FileHash -LiteralPath (Join-Path $dir $name) -Algorithm SHA256 -ErrorAction Stop).Hash
+if ((Get-Content -LiteralPath (Join-Path $dir 'SHA256SUMS.txt') -Raw -ErrorAction Stop).Trim() -ne "$hash  $name") {
+    throw '公开版 APK 校验失败'
+}
+```
+
 ## 当前源码与资源
 
 话术资源 `2026-12-17.1` 共 62 条，各期按实际任务显示。2026 年 12 月的 IITC 报名由第四期主报、第三期补报，学员 12 月 20 日 23:59 交件截止，合作单位 21 日 12:00 前合并报送，25 日开放查询。考务日期独立于教学考试周。考生无需自行实名认证，报名与查询入口在使用时分别补齐。

@@ -2,7 +2,7 @@
 
 在 [AI 编程训练营排期](https://internal.aurange.cn/ai-camp-schedule/) 查看营期进度、每周任务和完成情况。
 
-安卓原生版的构建、安装、通知设置与飞书跳转说明见 [Android README](android/README.md)。
+安卓用户可下载 [营期日程 1.12.0 公开版 APK](android/releases/1.12.0/camp-schedule-1.12.0-public.apk)，支持 Android 8.0 及以上。公开版不含个人批改提示词。[安装、校验和通知设置](android/README.md)。
 
 在「添加营期」或「编辑」中填写实际开营日和本期考试周。新建营期预选第 6 周，旧记录缺省第 7 周。按北京时间显示今天，开营前两天准备兑换码，前一天分组，开营当天直播。首课开放前先核对成长值设置，第 1 周复查早交学员。
 

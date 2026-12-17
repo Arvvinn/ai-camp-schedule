@@ -32,8 +32,8 @@ android {
         applicationId 'cn.aurange.schedule'
         minSdk 26
         targetSdk 35
-        versionCode 24
-        versionName '1.11.2'
+        versionCode 25
+        versionName '1.12.0'
         buildConfigField 'boolean', 'INCLUDE_PERSONAL_PROMPTS', includePrompts.toString()
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
     }
