@@ -15,14 +15,19 @@ data class TaskTemplate(
     val graceDays: Long = 0, val skipExam: Boolean = false, val skipAfterExam: Boolean = false
 )
 data class DocumentLink(val text: String, val url: String)
+data class ExamBatch(
+    val term: Int, val anchor: LocalDate, val replace: Boolean,
+    val weeks: Map<LocalDate, List<TaskTemplate>>
+)
 data class SopData(
     val url: String, val publicKey: String, val links: Map<String, DocumentLink>,
     val prep: List<TaskTemplate>, val open: List<TaskTemplate>, val rest: List<TaskTemplate>,
     val regular: List<TaskTemplate>, val extras: Map<Int, List<TaskTemplate>>, val closing: List<TaskTemplate>, val tracking: List<TaskTemplate> = emptyList(), val exam: Map<Int, List<TaskTemplate>> = emptyMap(),
-    val sharing: List<TaskTemplate> = emptyList()
+    val sharing: List<TaskTemplate> = emptyList(), val examBatches: List<ExamBatch> = emptyList()
 )
 data class Phase(val key: String, val label: String, val short: String, val type: String, val start: LocalDate, val end: LocalDate, val week: Int = 0,
-                 val examOffset: Int? = null, val courseScript: String? = null)
+                 val examOffset: Int? = null, val courseScript: String? = null,
+                 val examOverride: List<TaskTemplate>? = null)
 data class TaskState(val completed: Boolean, val version: Int)
 data class Snapshot(val camps: List<Camp> = emptyList(), val tasks: Map<String, TaskState> = emptyMap(), val syncedAt: Long = 0)
 data class TaskPrerequisite(val key: String, val title: String)

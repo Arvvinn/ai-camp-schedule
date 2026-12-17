@@ -13,7 +13,7 @@ data class TaskScript(val id: String, val title: String, val category: String, v
                       val notes: List<String>, val source: String, val blankFields: List<String> = emptyList(),
                       val contextLabel: String = "", val template: String = body, val contextPhase: Phase? = null) {
     val variables get() = scriptToken.findAll(body).map { it.value }.distinct().filterNot {
-        Regex("^【第\\d+周").containsMatchIn(it) || it in setOf("【学习成果调研问卷】", "【电科云】", "【上周学习打卡排行榜·重磅出炉】", "【重磅发布！上周学习王者是谁？】", "【上周排名战报！你上榜了吗？】")
+        Regex("^【第\\d+周").containsMatchIn(it) || it in setOf("【学习成果调研问卷】", "【上周学习打卡排行榜·重磅出炉】", "【重磅发布！上周学习王者是谁？】", "【上周排名战报！你上榜了吗？】")
     }.map(::fieldName).toList().plus(blankFields).distinct()
 }
 
@@ -35,8 +35,6 @@ fun TaskScript.forWeek(week: Int): TaskScript {
     var text = body.replace("【周次】", week.toString())
         .replace("本周日（【作业截止日期】）", "本周日")
         .replace("【作业截止日期】", "本周日")
-        .replace("截止：【报名截止日期】中午12点", "截止时间以本期报名通知为准")
-        .replace("【本期实名认证截止日期及时间】", "以本期通知为准")
     if (id !in setOf("outcome-survey", "outcome-followup")) {
         val links = mutableMapOf<String, String>()
         text = guideUrl.replace(text) { match ->
@@ -56,6 +54,16 @@ fun TaskScript.timingNotice(taskPhase: Phase, closing: Phase, now: Instant, priz
     val local = now.atZone(BUSINESS_ZONE).toLocalDateTime()
     val today = local.toLocalDate()
     return when (id) {
+        "exam-2026-12-registration", "exam-2026-12-supplement", "exam-2026-12-deadline" ->
+            if (local >= phase.end.atTime(23, 59)) "学员交件已于周日 23:59 截止，本条已过期，仅供核对。" else null
+        "exam-2026-12-query" -> {
+            val queryDay = phase.start.plusDays(4)
+            when {
+                today < queryDay -> "当前仅供预览。请在查询日提醒报考学员核对考试信息。"
+                today > queryDay -> "查询日提醒已过期，仅供核对。"
+                else -> null
+            }
+        }
         "top5-prize-info" -> when {
             prizeBlocker != null -> "当前仅供预览。请先完成「${prizeBlocker.title}」"
             today < closing.start.plusDays(3) -> "当前仅供预览。请在结营周周四起，核对排名和收件信息后逐一私信。"
@@ -93,9 +101,14 @@ class TaskScripts(text: String) {
     } }
     init { require(json.getInt("schema") == 1) }
     fun forKey(key: String): List<TaskScript> = json.getJSONObject("mapping").optJSONArray(key)?.let { ids -> (0 until ids.length()).mapNotNull { scripts[ids.getString(it)] } }.orEmpty()
-    private fun mappedScripts(task: TaskOccurrence): List<TaskScript> =
-        if ((task.template.originalTitle ?: task.template.title) == "发布课程及打卡等更新提醒") listOfNotNull(task.phase.courseScript?.let(scripts::get))
-        else forKey(task.key).filterNot { task.phase.type == "exam" && (it.id == "homework" || it.id == "homework-only") }
+    // Old tasks remain on the calendar, but their generic signup must not compete with this batch.
+    private val genericRegistration = setOf("exam-registration", "exam-deadline", "exam-query")
+    private fun mappedScripts(task: TaskOccurrence): List<TaskScript> {
+        val id = task.template.originalTitle ?: task.template.title
+        if (task.phase.examOverride != null && id in genericRegistration) return emptyList()
+        if (id == "发布课程及打卡等更新提醒") return listOfNotNull(task.phase.courseScript?.let(scripts::get))
+        return forKey(task.key).filterNot { task.phase.type == "exam" && (it.id == "homework" || it.id == "homework-only") }
+    }
 
     fun forTask(task: TaskOccurrence, now: Instant = Instant.now()): List<TaskScript> {
         val local = now.atZone(BUSINESS_ZONE).toLocalDateTime()

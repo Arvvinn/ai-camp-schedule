@@ -580,6 +580,20 @@ function campWeeks(camp){
     mon = addD(mon, 7);
   }
   weeks.forEach(w => w.sun = w.sun || addD(w.mon,6));
+  // 考务按考试方的实际周历。教学考试周仍决定课程、随堂练习和批改。
+  // A reused term ending during signup must not receive only half of this batch.
+  const batch=SOP_EXAM_BATCHES.find(b=>b.term===camp.term &&
+    weeks.some(w=>w.type!=='prep' && w.type!=='open' && +w.mon===+parseD(b.anchor)) &&
+    Object.keys(b.weeks).every(date=>parseD(date)<=weeks.at(-1).sun));
+  if(batch){
+    const anchor=parseD(batch.anchor);
+    const byMonday=new Map(Object.entries(batch.weeks).map(([date,tasks])=>[+parseD(date),tasks]));
+    for(const w of weeks){
+      const generic=SOP_EXAM[w.examOffset] || [];
+      const retained=batch.replace || w.mon>=anchor ? generic.filter(t=>t.id==='exam-practice') : generic;
+      w.examOverride=retained.concat(byMonday.get(+w.mon) || []);
+    }
+  }
   return weeks;
 }
 // 今天处于该营期的哪一段：-1=未开始，0~len-1=周段下标，len=已结营
@@ -590,11 +604,11 @@ function campPos(weeks, today){
 }
 function weekTasks(w){
   if(w.tracking) return SOP_TRACKING.filter(t => 'tracking-'+t.t===w.key);
-  const exam = SOP_EXAM[w.examOffset] || [];
+  const exam = w.examOverride ?? SOP_EXAM[w.examOffset] ?? [];
   if(w.type==='prep') return SOP_PREP.concat(exam);
   if(w.type==='open') return SOP_OPEN.concat(exam);
-  if(w.type==='rest') return SOP_REST;
-  if(w.n===13) return SOP_CLOSING;
+  if(w.type==='rest') return SOP_REST.concat(exam);
+  if(w.n===13) return SOP_CLOSING.concat(exam);
   // 按营期处理考试周，不从提前开放的课程编号推断作业。毕业作品始终双交。
   const base = SOP_REGULAR.filter(t =>
     !(w.n===1 && t.notW1) &&
@@ -699,6 +713,13 @@ function scriptNotice(row,instant=new Date()){
   if(!w?.sun)return '';
   const {today,time,closed}=scriptTiming(w,instant);
   switch(row.id){
+    case 'exam-2026-12-registration': case 'exam-2026-12-supplement': case 'exam-2026-12-deadline':
+      return today>w.sun || (+today===+w.sun && time>='23:59')?'学员交件已于周日 23:59 截止，本条已过期，仅供核对。':'';
+    case 'exam-2026-12-query': {
+      const queryDay=addD(w.mon,4);
+      if(today<queryDay)return '当前仅供预览。请在查询日提醒报考学员核对考试信息。';
+      return today>queryDay?'查询日提醒已过期，仅供核对。':'';
+    }
     case 'top5-prize-info': {
       const task=SOP_CLOSING.find(t=>t.id==='closing-top5-confirm');
       const reason=ACTIVE_TASK && taskBlocker(ACTIVE_TASK.term,task,w,today);
@@ -738,6 +759,7 @@ function scriptFieldsMarkup(row,index,values){
     const label=fieldLabel(field);
     const url=/链接|表单|入口/.test(field);
     const hint=/问卷|表单/.test(field)?'请使用学员填写入口，勿用老师的结果页。':
+      field==='【考试信息查询入口】'?'请使用考试方当批查询入口，勿填报名问卷。':
       field.startsWith('相关资料链接')?'请核对本期操作指引，示例链接已移除。':'';
     return `<label>${esc(label)}<input type="text" ${url?'inputmode="url"':''} autocomplete="off" spellcheck="false" value="${esc(values[field])}" oninput="updateScriptPreview(${index})">${hint?`<small>${hint}</small>`:''}</label>`;
   }).join('');
@@ -776,6 +798,8 @@ function scriptCardsMarkup(group=true){
   return growthPicker+scripts;
 }
 function mappedScripts(week, task){
+  // Keep earlier exam records in supplementary camps without offering a second, undated signup.
+  if(week.examOverride && ['exam-registration','exam-deadline','exam-query'].includes(task.id))return [];
   const rows = TaskScripts.forKey(taskKey(week,task));
   if((task.id||task.t)==='发布课程及打卡等更新提醒') return TaskScripts.forId(week.courseScript);
   if(week.type==='exam')return rows.filter(row=>row.id!=='homework' && row.id!=='homework-only');
@@ -806,7 +830,7 @@ function openTaskDetail(index){
     <h2 id="task-detail-title">${esc(entry.task.t)}</h2>${description?`<p class="task-detail-description">${esc(description)}</p>`:''}
     ${scripts?`<p><button class="btn ghost" type="button" onclick="openTaskScripts()">查看话术 · ${ACTIVE_SCRIPT_ROWS.length} 个版本 ›</button></p>`:''}${links?`<p class="script-source">相关资料：${links}</p>`:''}
     <button class="btn ghost" type="button" onclick="noteFromTask(${index})">围绕这项任务记一条 ↗</button>`;
-  document.getElementById('task-scripts-content').innerHTML=`<div class="task-detail-top"><span>任务话术</span><button class="btn ghost" type="button" onclick="closeTaskScripts()">返回任务</button></div><h2>${esc(entry.task.t)}</h2><p class="script-warning">发送前请核对本期安排，并补齐留空信息。报名、实名认证截止及典礼时刻以本期通知为准。</p><div class="script-library-tools"><input id="script-search" aria-label="搜索话术" placeholder="搜索全部话术：标题、分类或正文" oninput="filterScriptMenu()"><div><button class="btn ghost" data-script-mode="task" aria-pressed="true" onclick="setScriptMode('task')">本任务</button> <button class="btn ghost" data-script-mode="all" aria-pressed="false" onclick="setScriptMode('all')">全部</button> <button class="btn ghost" data-script-mode="favorites" aria-pressed="false" onclick="setScriptMode('favorites')">收藏</button></div></div><div id="script-results">${scripts}</div><p id="script-feedback" role="status" aria-live="polite"></p>`;
+  document.getElementById('task-scripts-content').innerHTML=`<div class="task-detail-top"><span>任务话术</span><button class="btn ghost" type="button" onclick="closeTaskScripts()">返回任务</button></div><h2>${esc(entry.task.t)}</h2><p class="script-warning">发送前请核对本期安排，并补齐留空信息。交件、查询、实际场次及典礼时间请以本期通知为准。</p><div class="script-library-tools"><input id="script-search" aria-label="搜索话术" placeholder="搜索全部话术：标题、分类或正文" oninput="filterScriptMenu()"><div><button class="btn ghost" data-script-mode="task" aria-pressed="true" onclick="setScriptMode('task')">本任务</button> <button class="btn ghost" data-script-mode="all" aria-pressed="false" onclick="setScriptMode('all')">全部</button> <button class="btn ghost" data-script-mode="favorites" aria-pressed="false" onclick="setScriptMode('favorites')">收藏</button></div></div><div id="script-results">${scripts}</div><p id="script-feedback" role="status" aria-live="polite"></p>`;
   document.getElementById('task-detail').showModal();
 }
 function allScriptsForActiveTask(){
@@ -1212,7 +1236,7 @@ function openForm(term){
         <select class="f-input" id="f-exam-week">
           ${Array.from({length:12}, (_,i)=>i+1).map(n=>`<option value="${n}"${n===examWeek?' selected':''}>第 ${n} 周</option>`).join('')}
         </select>
-        <div class="f-hint">按工信部确认的周次选择，报名、认证和考试提醒会随之调整。</div>
+        <div class="f-hint">选择课程备考和随堂练习所在周。考试方已明确日期的报名、报送和查询按该批次日历执行。</div>
       </div>
       <div class="f-row">
         <div class="f-label" id="f-skips-label">长假跳过（可选）</div>
@@ -1300,7 +1324,7 @@ function closeForm(){
 
 function campSummary(camp){
   const rest=camp.skips.length?'休息周 '+camp.skips.join('、'):'无休息周';
-  return '第 '+camp.term+' 期 · '+camp.openDate+' 开营 · 第 '+(camp.examWeek ?? 7)+' 周考试 · '+rest;
+  return '第 '+camp.term+' 期 · '+camp.openDate+' 开营 · 第 '+(camp.examWeek ?? 7)+' 周备考 · '+rest;
 }
 function showCampConflict(){
   const box=document.getElementById('camp-conflict');

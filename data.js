@@ -34,9 +34,6 @@ const LINKS = {
   fenxiang: { text: '分享稿案例',      url: 'https://n6fo0mbcz6.feishu.cn/wiki/JMF5wm7s3ixxAukpCNgcjqJanrg' },
   top5:     { text: '名单表格示例',    url: 'https://n6fo0mbcz6.feishu.cn/wiki/Wj1fwyPjBiywgLkwalYc0iqtnMc' },
   biye:     { text: '毕业作品问卷示例', url: 'https://n6fo0mbcz6.feishu.cn/base/OixKbFK55aKFx8sZIO3c9mzVnOc' },
-  kaoshi:   { text: '考试常见问题',    url: 'https://n6fo0mbcz6.feishu.cn/docx/E8Uzdz1OWoq9pex0lnmcsSfPnHb' },
-  shiming:  { text: '实名认证操作流程', url: 'https://docs.qq.com/aio/DVnRHWVpUdWNGcE5v' },
-  kaoshiliucheng: { text: '考试操作流程', url: 'https://docs.qq.com/aio/DVkJWSUJJdGNuaVNT' },
 };
 
 // ═══════════════════════════════════════════════════════════════════
@@ -144,25 +141,63 @@ const SOP_EXTRAS = {
   ],
 };
 
-// 以本期考试周为基准，预约和报名分别提前两周和一周。
+// 常规报考按教学考试周提示核对，具体时间以当批通知为准。
+// 不沿用旧报名表、单交名单或个人实名的完成记录。日期变动时沿用同一批次自己的键。
+const examBooking = { idWeek: 'week-5', day: 'all', t: '联系考试老师预约本期考试', d: '提前两周核对本批报名要求、单位报送时间和渠道、查询安排与可用场次。班内交件截止要给核对和打包留出时间。', tag: 'exam' };
+const examIntent = { idWeek: 'week-6', day: 'all', t: '核对考试意向并标记延期学员', d: '只收确定参加者的资料。正式报送即开通权限，缺考也占用一次考试机会。不参加者不报送，标记“等待下一期考试”，不自动转报。', tag: 'exam', scriptIds: ['exam-deferral'] };
+const examRegistration = { idWeek: 'week-6', day: 5, id: 'exam-registration', t: '发布本期工信部证书报考信息收集问卷', d: '当前期群 @所有人，上一期群发普通补报消息。核对本期飞书问卷填写入口及附件权限。曾经实名也须重新交齐，考试方统一办理。', tag: 'exam', scriptIds: ['exam-registration', 'exam-supplement'] };
+const examMaterials = '核对本期飞书问卷中的报名信息、本人身份证正反面清晰影像及一张一寸或二寸电子证件照，红白蓝底均可。证件不发群里。';
+const examPackage = '只报确认参加者，缺考也占次数。按 V3 模板整理开课信息登记表，已交过本期名单的只免交表格。每人建“姓名+身份证号”文件夹，直接连写，放本人身份证正反面清晰影像及一寸或二寸电子证件照，红白蓝底均可。已实名也要重交。核对后打包，确认对方收到。';
+const examDeadline = { idWeek: 'week-6', day: 0, id: 'exam-deadline', t: '提醒报考学员交齐信息和证件资料', d: '按班内截止提前提醒。' + examMaterials, tag: 'exam', scriptIds: ['exam-deadline'] };
+const examHandoff = { idWeek: 'week-7', day: 1, id: 'exam-handoff', t: '核对参试名单，统一报送一个压缩包', d: '按考试方通知的截止时间报送。' + examPackage, tag: 'exam' };
+const examQuery = { idWeek: 'week-7', day: 5, id: 'exam-query', t: '提醒已报名学员查询考试信息', d: '按本批查询日核对查询入口，提醒已报名学员核对个人编号、岗位和实际考试时间。无需自行实名认证。', tag: 'exam', scriptIds: ['exam-query'] };
+const examSession = { idWeek: 'week-7', day: 5, time: '考前', t: '核对本期考试日期与场次，发送考前提醒', d: '先看个人查询结果。只有确认当天开考才发相应场次的话术。核对岗位、操作指引、证件、电脑、网络和摄像头。', tag: 'exam', scriptIds: ['exam-morning', 'exam-afternoon'] };
+const examCertificate = { idWeek: 'week-7', day: 0, follow: true, t: '跟进考试证书，收到后核对并寄送', d: '考试结束后持续跟进证书进度；收到证书后按姓名核对并寄送，通知学员查收。未收到时继续跟进，不提前标记已寄送', tag: 'exam' };
 const SOP_EXAM = {
-  [-2]: [
-    { idWeek: 'week-5', day: 'all', t: '联系考试老师预约本期考试', d: '考试周前两周联系考试负责老师，确认本期实际考试日期、场次和报名要求；后续通知均使用本期预约结果', link: 'kaoshi', tag: 'exam' },
-  ],
-  [-1]: [
-    { idWeek: 'week-6', day: 5, t: '发布本期工信部证书报考信息收集问卷', d: '按本期单独创建报名表，注明考试周周一12:00截止；当前期群@所有人，上一期群发普通消息提醒补报，仅覆盖这两期；姓名、手机号、邮箱须真实有效，使用本期表单', link: 'kaoshi', tag: 'exam' },
-    { idWeek: 'week-6', day: 'all', t: '核对考试意向并标记延期学员', d: '有时间参加者填写本期报名问卷；本期无法参加者告知可参加下个月考试，并打“等待下一期考试”等标签，方便下次群发筛选。请其留意群内报名通知，避免承诺逐一私信提醒', tag: 'exam' },
-  ],
+  [-2]: [examBooking],
+  [-1]: [examRegistration, examIntent, examDeadline],
   [0]: [
-    { idWeek: 'week-7', day: 0, id: 'exam-practice', t: '提醒完成考试周随堂练习', d: '按本期实际开放的练习提醒，不按课程周次另行催交作业。毕业作品仍按原定时间提交。', link: 'duxue', tag: 'exam' },
-    { idWeek: 'week-7', day: 1, time: '12:00', t: '提醒报考信息填写截止', d: '截止前再次提醒尚未填写的学员，周一12:00关闭本期信息收集并核对报名资料', link: 'kaoshi', tag: 'exam' },
-    { idWeek: 'week-7', day: 2, time: '12:00前', t: '向考试工作人员移交本期报名信息', d: '按工作人员要求提供本期报名信息，并通知学员查看实名认证短信或邮件；已完成过实名认证的学员按平台要求处理', tag: 'exam' },
-    { idWeek: 'week-7', day: 4, t: '提醒报考学员完成实名认证', d: '提交认证后将审核页面滑到顶部，确认出现“审核中”，核对提交状态；认证截止以本期考试通知为准', link: 'shiming', tag: 'exam' },
-    { idWeek: 'week-7', day: 5, time: '考前', t: '核对本期考试日期与场次，发送考前提醒', d: '周五至周日按本期预约组织考试，逐场使用实际日期和时间；提醒核对考生编号、证件、电脑、网络和摄像头，岗位按本期要求选择，不套用示例图片', link: 'kaoshiliucheng', tag: 'exam' },
-    { idWeek: 'week-7', day: 0, t: '提醒尚未参加本期考试的学员', d: '核对本期预约与完成情况，仅向当日仍有考试安排且尚未参加的学员发送提醒，已完成考试的学员无需重复提醒', link: 'kaoshiliucheng', tag: 'exam' },
-    { idWeek: 'week-7', day: 0, follow: true, t: '跟进考试证书，收到后核对并寄送', d: '考试结束后持续跟进证书进度；收到证书后按姓名核对并寄送，通知学员查收。未收到时继续跟进，不提前标记已寄送', tag: 'exam' },
+    { idWeek: 'week-7', day: 0, id: 'exam-practice', t: '提醒完成考试周随堂练习', d: '按本期实际开放的练习提醒，不按课程周次另行催交作业。毕业作品仍按原定时间提交。', link: 'duxue', tag: 'exam', scriptIds: ['exam-practice'] },
+    examHandoff, examQuery, examSession,
+    { idWeek: 'week-7', day: 0, t: '提醒尚未参加本期考试的学员', d: '核对本期预约与完成情况，仅向当日仍有考试安排且尚未参加的学员发送提醒，已完成考试的学员无需重复提醒', tag: 'exam', scriptIds: ['exam-morning', 'exam-afternoon'] },
+    examCertificate,
   ],
 };
+
+// 只在覆盖报名至查询周的指定营期启用。主报替换当期考务，补报保留此前的考试记录。
+// 每个键是实际周一。外部截止日不随课程休息周移动，也不改变随堂练习或批改安排。
+const SOP_EXAM_BATCHES = (() => {
+  const anchor = '2026-12-14';
+  const deadline = { ...examDeadline, id: 'exam-2026-12-deadline', time: '23:59', t: '12 月考试交件截止，提前提醒缺件同学',
+    d: '12 月 20 日 23:59 截止。只提醒确定参加且未交齐者。' + examMaterials, scriptIds: ['exam-2026-12-deadline'] };
+  const query = { ...examQuery, id: 'exam-2026-12-query', t: '12 月 25 日提醒已报考学员查询考试信息',
+    d: '12 月 25 日开放查询。请核对查询入口，提醒学员按自己的考试日期和时间参加。无需自行实名认证。', scriptIds: ['exam-2026-12-query'] };
+  return [
+    { term: 4, anchor, replace: true, weeks: {
+      '2026-12-07': [examBooking],
+      [anchor]: [
+        { ...examRegistration, id: 'exam-2026-12-registration', t: '第四期群发布 12 月 IITC 报名问卷',
+          d: '第四期群 @所有人，第三期另发普通补报消息。两期共用本期飞书问卷，12 月 20 日 23:59 收齐。只收确定参加者，曾经实名也要重新交齐。', scriptIds: ['exam-2026-12-registration'] },
+        examIntent, deadline,
+      ],
+      '2026-12-21': [
+        { ...examHandoff, id: 'exam-2026-12-handoff', time: '12:00前', t: '合并第四期与第三期补报资料，统一报送一个压缩包',
+          d: '12 月 21 日中午 12:00 前由合作单位交齐。合并两期、按人去重。' + examPackage },
+        query,
+        { ...examSession, id: 'exam-2026-12-prepare', time: '查询后', t: '根据查询结果准备各场次提醒', d: '12 月 25 日是查询日，开考时间另按查询结果核实。先备稿，到对应场次当天再发。' },
+        examCertificate,
+      ],
+    } },
+    { term: 3, anchor, replace: false, weeks: {
+      [anchor]: [
+        { ...examRegistration, id: 'exam-2026-12-supplement', t: '第三期群发 12 月 IITC 补报普通消息',
+          d: '不 @所有人。只提醒这次确定参加的补报同学，用与第四期相同的飞书问卷，12 月 20 日 23:59 截止。已交齐勿重复填。', scriptIds: ['exam-2026-12-supplement'] },
+        deadline,
+      ],
+      '2026-12-21': [query],
+    } },
+  ];
+})();
 
 // 第13周沿用 week-12 存储空间。末次批改、最终统计、收齐地址和确认私信是独立结果，
 // 不复用第12周的上周作业、提前统计或发收件表的勾选记录。

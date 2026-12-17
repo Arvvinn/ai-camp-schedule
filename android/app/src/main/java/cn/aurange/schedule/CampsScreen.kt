@@ -107,7 +107,7 @@ import androidx.compose.ui.unit.sp
                         }
                     }
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text("考试安排在第 ${camp.examWeek} 周", modifier = Modifier.weight(1f), color = Muted, fontSize = 12.sp)
+                        Text("第 ${camp.examWeek} 周备考和随堂练习", modifier = Modifier.weight(1f), color = Muted, fontSize = 12.sp)
                         TextButton(onClick = { editingCamp = camp; showCampSheet = true },
                             enabled = state.online && !state.demo && !state.busy) { Text("编辑营期") }
                     }

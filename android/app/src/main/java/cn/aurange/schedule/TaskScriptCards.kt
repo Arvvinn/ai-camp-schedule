@@ -67,7 +67,7 @@ import java.time.Instant
                     TextButton(onClick = { menuOpen = false }) { Text("返回任务") }
                 }
                 Column(Modifier.weight(1f, fill = false).imePadding().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-    Text("发送前请核对本期安排，并补齐留空信息。报名、实名认证截止时间及考试场次以本期通知为准。", color = Amber, fontSize = 12.sp, lineHeight = 20.sp)
+    Text("发送前请核对本期安排和发送对象，补齐时间、入口等留空信息。", color = Amber, fontSize = 12.sp, lineHeight = 20.sp)
     OutlinedTextField(value=query,onValueChange={query=it;if(it.isNotBlank()&&mode=="task")mode="all"},label={Text("搜索全部话术")},singleLine=true,modifier=Modifier.fillMaxWidth())
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement=Arrangement.spacedBy(6.dp)) {
         for((value,label) in listOf("task" to "本任务","all" to "全部","favorites" to "收藏")) FilterChip(selected=mode==value,onClick={mode=value},label={Text(label)})
@@ -189,6 +189,8 @@ private fun ScriptFieldEditor(row: TaskScript, values: Map<String, String>, onCh
         )
         if ("问卷" in field || "表单" in field) {
             Text("请使用学员填写入口，勿用老师的结果页。", color = Muted, fontSize = 12.sp, lineHeight = 19.sp)
+        } else if (field == "【考试信息查询入口】") {
+            Text("请填写本次考试的查询入口，开考场次以个人查询结果为准。", color = Muted, fontSize = 12.sp, lineHeight = 19.sp)
         } else if (field.startsWith("相关资料链接")) {
             Text("请核对本期操作指引，示例链接已移除。", color = Muted, fontSize = 12.sp, lineHeight = 19.sp)
         }

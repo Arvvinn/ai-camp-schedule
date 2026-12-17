@@ -2,7 +2,7 @@
   'use strict';
   function forKey(key,data=root.TASK_SCRIPTS_DATA){if(!data)return[];const ids=data.mapping[key]||[];return ids.map(id=>data.scripts.find(s=>s.id===id)).filter(Boolean);}
   function forId(id,data=root.TASK_SCRIPTS_DATA){return data?.scripts.filter(row=>row.id===id)||[];}
-  const fixed=new Set(['【学习成果调研问卷】','【电科云】','【上周学习打卡排行榜·重磅出炉】','【重磅发布！上周学习王者是谁？】','【上周排名战报！你上榜了吗？】']);
+  const fixed=new Set(['【学习成果调研问卷】','【上周学习打卡排行榜·重磅出炉】','【重磅发布！上周学习王者是谁？】','【上周排名战报！你上榜了吗？】']);
   const token=/【[^【】\n]+】|\{\{[^}\n]+\}\}/g;
   function pending(body){return [...new Set(body.match(token)||[])].filter(value=>!/^【第\d+周/.test(value)&&!fixed.has(value));}
   const fieldName=value=>/^【相关资料链接(?: \d+)?】$/.test(value)?value.slice(1,-1):value;
@@ -20,9 +20,7 @@
     let body = row.body;
     if (context.week) body = body.replaceAll('【周次】', String(context.week));
     body = body.replaceAll('本周日（【作业截止日期】）', '本周日')
-      .replaceAll('【作业截止日期】', '本周日')
-      .replaceAll('截止：【报名截止日期】中午12点', '截止时间以本期报名通知为准')
-      .replaceAll('【本期实名认证截止日期及时间】', '以本期通知为准');
+      .replaceAll('【作业截止日期】', '本周日');
     if (!['outcome-survey','outcome-followup'].includes(row.id)) {
       const links=new Map();
       body=body.replace(/https?:\/\/[^\s【】{}]+/gi,url=>{

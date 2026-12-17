@@ -23,11 +23,11 @@ class TaskScriptFieldsTest {
     }
 
     @Test fun onlyFreshValuesAndTheApprovedSurveyAreCopied() {
-        val row = script("表单【本期报考信息表单】\nhttps://old.test/a\nhttps://old.test/b\nhttps://old.test/a")
-        assertEquals(listOf("【本期报考信息表单】", "相关资料链接", "相关资料链接 2"), row.blankFields)
+        val row = script("表单【本期飞书报名问卷链接】\nhttps://old.test/a\nhttps://old.test/b\nhttps://old.test/a")
+        assertEquals(listOf("【本期飞书报名问卷链接】", "相关资料链接", "相关资料链接 2"), row.blankFields)
         assertFalse("old.test" in row.template)
         val filled = row.preview(mapOf(
-            "【本期报考信息表单】" to "https://example.test/current",
+            "【本期飞书报名问卷链接】" to "https://example.test/current",
             "相关资料链接" to "https://example.test/instructions",
             "相关资料链接 2" to "https://example.test/faq"
         ))
@@ -41,8 +41,8 @@ class TaskScriptFieldsTest {
     }
 
     @Test fun fixedWordsAndRelativeDeadlinesAreNotEditable() {
-        val row = script("【电科云】截止：【报名截止日期】中午12点，本周日（【作业截止日期】）")
-        assertEquals("【电科云】截止时间以本期报名通知为准，本周日", row.preview(mapOf("【电科云】" to "无关")).body)
+        val row = script("【上周排名战报！你上榜了吗？】本周日（【作业截止日期】）")
+        assertEquals("【上周排名战报！你上榜了吗？】本周日", row.preview(mapOf("【上周排名战报！你上榜了吗？】" to "无关")).body)
         assertTrue(row.blankFields.isEmpty())
     }
 }

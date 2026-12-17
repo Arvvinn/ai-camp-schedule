@@ -29,21 +29,36 @@ class ScheduleEngine(val sop: SopData) {
             result += Phase("week-$n", label, "$n", type, start, start.plusDays(6), n, n - camp.examWeek, course)
             start = start.plusWeeks(1)
         }
-        return result
+        // The provider's calendar can differ from the camp's teaching/exercise week.
+        // Match the term and the entire signup-to-query window, not a reused term number alone.
+        val batch = sop.examBatches.firstOrNull { candidate ->
+            candidate.term == camp.term && result.any {
+                it.type != "prep" && it.type != "open" && it.start == candidate.anchor
+            } && candidate.weeks.keys.all { it <= result.last().end }
+        } ?: return result
+        return result.map { phase ->
+            val generic = sop.exam[phase.examOffset].orEmpty()
+            val retained = if (batch.replace || phase.start >= batch.anchor)
+                generic.filter { it.originalTitle == "exam-practice" }
+            else generic
+            phase.copy(examOverride = retained + batch.weeks[phase.start].orEmpty())
+        }
     }
 
-    fun templates(phase: Phase): List<TaskTemplate> = when (phase.type) {
-        "prep" -> sop.prep + sop.exam[phase.examOffset].orEmpty()
-        "open" -> sop.open + sop.exam[phase.examOffset].orEmpty()
-        "rest" -> sop.rest
-        "close" -> sop.closing
-        else -> sop.regular.filterNot {
-            (phase.week == 1 && it.notW1) ||
-                (phase.type == "exam" && phase.week != 12 && it.skipExam) ||
-                (phase.examOffset == 1 && it.skipAfterExam)
-        } +
-            sop.exam[phase.examOffset].orEmpty() + sop.extras[phase.week].orEmpty() +
-            if (phase.type == "regular") sop.sharing else emptyList()
+    fun templates(phase: Phase): List<TaskTemplate> {
+        val exam = phase.examOverride ?: sop.exam[phase.examOffset].orEmpty()
+        return when (phase.type) {
+            "prep" -> sop.prep + exam
+            "open" -> sop.open + exam
+            "rest" -> sop.rest + exam
+            "close" -> sop.closing + exam
+            else -> sop.regular.filterNot {
+                (phase.week == 1 && it.notW1) ||
+                    (phase.type == "exam" && phase.week != 12 && it.skipExam) ||
+                    (phase.examOffset == 1 && it.skipAfterExam)
+            } + exam + sop.extras[phase.week].orEmpty() +
+                if (phase.type == "regular") sop.sharing else emptyList()
+        }
     }
 
     private fun TaskTemplate.key(phase: Phase) =
@@ -106,7 +121,7 @@ class ScheduleEngine(val sop: SopData) {
             // Keep closing tasks in SOP order, including the untimed review before the 23:59 cutoff.
             { if (it.phase.week == 13) java.time.LocalTime.MAX else it.clockTime ?: java.time.LocalTime.MAX }, { it.camp.term },
             { when (it.phase.type) {
-                "close" -> sop.closing.indexOf(it.template)
+                "close" -> templates(it.phase).indexOf(it.template)
                 "open" -> sop.open.indexOf(it.template)
                 else -> 0
             } }, { it.template.title }

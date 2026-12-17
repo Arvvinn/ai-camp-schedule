@@ -26,14 +26,46 @@ test('unknown variables are visible while copy text stays separate from notes',(
   const entry=build().scripts.find(s=>s.id==='homework');assert.ok(api.pending(entry.body).includes('【作业截止日期】'));assert.doesNotMatch(entry.body,/shrcnzR8|小橘老师/);
   assert.deepEqual(api.forKey('missing',build()),[]);assert.equal(build().scripts.filter(s=>s.category==='课程发布').length,13);
 });
-test('exam scripts use current-camp placeholders and attach to existing workflow without changing schedule',()=>{
-  const data=build(),exam=data.scripts.filter(s=>s.category==='考试通知');assert.equal(exam.length,5);
-  for(const row of exam)assert.doesNotMatch(row.body,/8月31日|10月15日|shrcn|9:00|14:00|第7周周五|下午版：|收到证书后/);
-  assert.equal(api.forKey('week-6|5|发布本期工信部证书报考信息收集问卷',data)[0].id,'exam-registration');
-  assert.equal(api.forKey('week-7|4|提醒报考学员完成实名认证',data)[0].id,'exam-identity');
+test('IITC only asks confirmed candidates for documents and keeps internal handoff details out of group copy',()=>{
+  const data=build(),exam=data.scripts.filter(s=>s.category==='考试通知');
+  assert.equal(exam.length,10);
+  for(const row of exam){
+    assert.doesNotMatch(row.body,/8月31日|10月15日|shrcn|9:00|14:00|第7周周五|下午版：|收到证书后|初始密码|请.*完成实名认证|审核中|压缩包|身份证号\.jpg|12\s*月\s*21\s*日|V3\.xlsx/);
+    if(!row.id.startsWith('exam-2026-12-'))assert.doesNotMatch(row.body,/12\s*月|23:59/);
+  }
+  for(const id of ['exam-registration','exam-supplement','exam-deadline']){
+    const {body}=api.forId(id,data)[0];
+    for(const rule of [/飞书/,/身份证正反面/,/一寸或二寸电子证件照/,/红.*白.*蓝/,/实名/,/占用一次考试机会/,/群里|群内/])assert.match(body,rule);
+    assert.ok(api.pending(body).includes('【学员交件截止时间】'));
+  }
+  assert.deepEqual(api.forKey('week-6|5|exam-registration',data).map(row=>row.id),['exam-registration','exam-supplement']);
+  assert.deepEqual(api.forKey('week-7|4|提醒报考学员完成实名认证',data),[]);
+  assert.deepEqual(api.forId('exam-identity',data),[]);
+  assert.equal(api.forKey('week-7|5|exam-query',data)[0].id,'exam-query');
+  assert.equal(api.forKey('week-6|0|exam-deadline',data)[0].id,'exam-deadline');
+  assert.match(api.forId('exam-deferral',data)[0].body,/不用.*交证件/);
+});
+test('December signup, supplemental and query copy have the official dates and separate links',()=>{
+  const data=build(),prefix='exam-2026-12-';
+  for(const id of ['registration','supplement','deadline','query']){
+    const [source]=api.forId(prefix+id,data),row=api.render(source);
+    const field=id==='query'?'【考试信息查询入口】':'【本期飞书报名问卷链接】';
+    assert.deepEqual(row.blankFields,[field]);
+    const {body}=api.preview(row,{[field]:'https://example.test/current'});
+    assert.ok(body.includes('https://example.test/current'));
+    assert.doesNotMatch(body,/【|@所有人|单位报送|12:00|https?:\/\/(?!example\.test)/);
+    if(id==='query'){
+      assert.match(body.replace(/\s/g,''),/12月25日（周五）/);
+      assert.match(body,/考试日期和开考时间/);
+      assert.doesNotMatch(body,/报名问卷|开考啦|今天有考试/);
+    } else {
+      assert.match(body.replace(/\s/g,''),/12月20日（周日）23:59/);
+      if(id!=='deadline')assert.match(body.replace(/\s/g,''),/12月25日（周五）可查询/);
+    }
+  }
 });
 test('ten growth variants rotate from week two, while collection reminders cover each week',()=>{
-  const data=build();assert.equal(data.scripts.length,57);assert.equal(data.scripts.filter(s=>s.category==='成长值公布').length,10);
+  const data=build();assert.equal(data.scripts.length,62);assert.equal(data.scripts.filter(s=>s.category==='成长值公布').length,10);
   assert.deepEqual(api.forKey('week-1|1|公布上周成长值榜单',data),[]);
   for(let w=2;w<=12;w++){const rows=api.forKey(`week-${w}|1|公布上周成长值榜单`,data);assert.equal(rows.length,10);assert.equal(rows[0].id,'growth-'+((w-2)%10+1));for(const row of rows){assert.doesNotMatch(row.body,/本周|^第[1-6]组/m);assert.deepEqual(api.pending(row.body),[]);}}
   for(let w=1;w<=12;w++)assert.equal(api.forKey(`week-${w}|5|开启本周答疑问卷收集`,data)[0].id,'question-collect');
@@ -96,9 +128,9 @@ test('two submissions, voluntary showcase and address confirmation use the right
 test('render uses relative deadlines across camps and leaves links blank',()=>{
   const data=build(),get=id=>data.scripts.find(s=>s.id===id),context={week:6,start:'2026-12-28',examStart:'2027-01-11'};
   const body=api.render(get('homework'),context);assert.match(body.body,/第6周/);assert.match(body.body,/本周日晚24:00/);assert.doesNotMatch(body.body,/https?:|【本周答疑问卷链接】/);assert.ok(body.blankFields.includes('【本周答疑问卷链接】'));
-  assert.match(api.render(get('exam-registration'),context).body,/截止时间以本期报名通知为准/);
+  assert.deepEqual(api.render(get('exam-registration'),context).blankFields,['【学员交件截止时间】','【本期飞书报名问卷链接】','【考试信息查询日期】']);
   assert.match(api.render(get('course-w6'),context).body,/本周六晚 20:00/);
-  const identity=api.render(get('exam-identity'),context);assert.match(identity.body,/审核中/);assert.ok(!identity.blankFields.includes('【本期实名认证截止日期及时间】'));assert.doesNotMatch(identity.body,/2026年|2027年|https?:/);
+  assert.deepEqual(api.render(get('exam-query'),context).blankFields,['【考试信息查询入口】']);
   const morning=api.render(get('exam-morning'),context);assert.ok(morning.blankFields.includes('【上午场开考时间】'));assert.doesNotMatch(morning.body,/9:00|14:00|【上午场/);
 });
 

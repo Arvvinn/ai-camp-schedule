@@ -379,12 +379,12 @@ class ScheduleEngineTest {
         for (case in cases) {
             val skips = case.getJSONArray("skips")
             val c = camp(case.getString("openDate"), (0 until skips.length()).map { skips.getInt(it) }.toSet())
-                .copy(examWeek = case.getInt("examWeek"))
+                .copy(term = case.optInt("term", 1), examWeek = case.getInt("examWeek"))
             val expected = case.getJSONArray("phases").objects()
             val phases = engine.phases(c)
             assertEquals(expected.size, phases.size)
             expected.zip(phases).forEach { (web, native) ->
-                val label = "${c.openDate} ${c.skips} ${native.key}"
+                val label = "term ${c.term} ${c.openDate} ${c.skips} ${native.key}"
                 assertEquals(label, web.getString("key"), native.key)
                 assertEquals(label, web.getString("type"), native.type)
                 assertEquals(label, web.getString("start"), native.start.toString())

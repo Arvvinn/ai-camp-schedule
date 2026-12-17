@@ -11,7 +11,7 @@ class TaskScriptsTest {
         val engine=ScheduleEngine(sop);val camp=Camp("test",1,java.time.LocalDate.of(2026,10,25),setOf(2,6))
         val phase=engine.phases(camp).first{it.key=="week-2"};val task=engine.tasks(camp,phase).first{it.template.title=="公布上周成长值榜单"}
         val rows = catalog.forCamp(task, engine)
-        assertEquals(57, rows.size)
+        assertEquals(58, rows.size)
         assertTrue(rows.single { it.id == "course-w12" }.contextLabel.contains("第12周"))
         for (id in listOf("course-w11", "course-w12", "graduation", "graduation-collect", "homework-graduation")) {
             assertBothSubmissionDeadlines(rows.single { it.id == id })
@@ -113,13 +113,20 @@ class TaskScriptsTest {
         assertFalse(homework.body.contains("【本周答疑问卷链接】"))
         assertTrue(homework.blankFields.contains("【本周答疑问卷链接】"))
         assertFalse(homework.blankFields.contains("【作业截止日期】"))
-        val identity=catalog.forKey("week-7|4|提醒报考学员完成实名认证").single().forWeek(7)
-        assertTrue(identity.body.contains("实名认证截止时间：以本期通知为准"))
-        assertFalse(identity.blankFields.contains("【本期实名认证截止日期及时间】"))
-        assertFalse(identity.body.contains("https://"))
-        val registration=catalog.forKey("week-6|5|发布本期工信部证书报考信息收集问卷").single().forWeek(6)
-        assertTrue(registration.body.contains("截止时间以本期报名通知为准"))
-        assertFalse(registration.blankFields.contains("【报名截止日期】"))
+        assertTrue(catalog.forKey("week-7|4|提醒报考学员完成实名认证").isEmpty())
+        val registration = catalog.forKey("week-6|5|exam-registration")
+        assertEquals(listOf("exam-registration", "exam-supplement"), registration.map { it.id })
+        for (row in registration) {
+            val message = row.forWeek(6)
+            assertTrue("【本期飞书报名问卷链接】" in message.blankFields)
+            assertTrue("【学员交件截止时间】" in message.blankFields)
+            assertTrue("【考试信息查询日期】" in message.blankFields)
+            assertFalse(Regex("审核中|初始密码|https?://|12\\s*月").containsMatchIn(message.body))
+        }
+        assertEquals("exam-deadline", catalog.forKey("week-6|0|exam-deadline").single().id)
+        val query = catalog.forKey("week-7|5|exam-query").single().forWeek(7)
+        assertEquals("exam-query", query.id)
+        assertTrue("【考试信息查询入口】" in query.blankFields)
     }
     @Test fun flexibleCampDatesDoNotChangeScriptBodies() {
         val sop=NativeJson.sop(File(System.getProperty("schedule.assets"),"schedule.json").readText())
@@ -133,7 +140,7 @@ class TaskScriptsTest {
             val task=engine.tasks(camp,phase).first { it.template.title=="公布上周成长值榜单" }
             catalog.forCamp(task,engine).associate { it.id to it.body }
         }
-        assertEquals(57,libraries.first().size)
+        assertEquals(58,libraries.first().size)
         assertEquals(libraries.first(),libraries.last())
     }
     @Test fun keysMatchAllTwelveCourseWeeksAndReferralsWithoutChangingOccurrences() {
